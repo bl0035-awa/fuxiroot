@@ -6,11 +6,16 @@ FuxiRoot 在手机本机通过 **Shizuku（ADB 模式）** 获取 `shell` 域，
 
 > 仅用于你本人拥有设备的安全研究与学习。请勿用于未经授权的设备。
 
+> **高风险警告（必看）**
+> 使用或允许他人使用本工具可能导致手机**变砖、无法开机或数据全部丢失**。仅限本人拥有并可承担数据损失的设备使用；请勿转借或替他人操作。无论实际使用者是谁，因使用、误用、转借、代操作或他人使用本工具造成的全部风险与后果均由实际使用者自行承担；在适用法律允许的最大范围内，作者、维护者、贡献者及发布者不承担任何责任，也不提供数据恢复、维修或赔偿。详见 [DISCLAIMER.md](DISCLAIMER.md)。
+
 [![FuxiRoot 主界面](docs/screenshot-main.png)](docs/screenshot-main.png)
 
-**下载：** [GitHub Releases · FuxiRoot v1.0](https://github.com/bl0035-awa/fuxiroot/releases/latest)
+**下载：** [GitHub Releases · FuxiRoot v1.1](https://github.com/bl0035-awa/fuxiroot/releases/latest)
 
-APK：`FuxiRoot-1.0.apk`（SHA-256：`C43156B4589BD04CF0603CB5F223035B6F507AE9A4B6655CC3E9122BD69FD7DD`）
+APK：`FuxiRoot-1.1.apk`（SHA-256：`1F08FF6F09EC2A5F0C163FF4D6F39381B6444382AC72DDDA01CD60AB2640F8FC`）
+
+**v1.1 更新：** 强化高风险/第三方使用免责声明（首次启动免责声明、常驻警告条、每次提权前二次确认）；增加机型、Android、HyperOS 与本机内核的硬性检测，不兼容直接禁用提权。K50（Android 14 / HyperOS 2）已验证会被拦截。
 
 ## 当前验证环境
 
@@ -30,6 +35,27 @@ APK：`FuxiRoot-1.0.apk`（SHA-256：`C43156B4589BD04CF0603CB5F223035B6F507AE9A4
 
 其他机型、其他内核或 HyperOS 4 / Android 17 不支持。App 内也会就此做硬校验，避免用错内存偏移。
 
+## 机型与版本硬检测
+
+App 启动时、以及每次真正开始提权前都会重复检测以下四项：
+
+| 检测项 | 要求 |
+|---|---|
+| 设备 | `Build.DEVICE` 必须是 `fuxi` |
+| 型号 | `Build.MODEL` 必须是 `2211133C`（Xiaomi 13） |
+| Android | 必须为 Android 16（SDK 36） |
+| HyperOS | `ro.mi.os.version.name` 以 `OS3` 开头，且 `ro.mi.os.version.code=3` |
+| 内核 | 必须是上表中的精确 5.15.178 / 5.15.194 内核串 |
+
+检测失败时：
+
+- 主界面“兼容性检测”显示不通过原因；
+- 状态栏显示“不兼容 …；已禁用提权”；
+- “一键获取 Root”按钮被禁用；
+- 即使绕过 UI，后台提权逻辑也会再次调用同一检测并中止。
+
+已在 K50（rubens / Android 14 / HyperOS 2）上验证：界面显示“兼容性检测：不通过 — 设备不是 fuxi”，按钮 `enabled=false`。
+
 ## 为什么需要 Shizuku？
 
 本 App 支持两条 shell 域通道：
@@ -47,7 +73,7 @@ APK：`FuxiRoot-1.0.apk`（SHA-256：`C43156B4589BD04CF0603CB5F223035B6F507AE9A4
 1. 安装/保持已安装的 Root 管理器：**SukiSU Nova**（优先）或官方 KernelSU。
 2. 启动 Shizuku（ADB 模式），并在 Shizuku 中允许 **FuxiRoot**。
 3. 打开 FuxiRoot；在“Root 管理器”下拉框中选择管理器（默认优先 SukiSU Nova）。
-4. 点击 **一键获取 Root**。
+4. 点击 **一键获取 Root**，在弹出的“高风险操作 · 请确认”中点击 **我已了解，继续**。取消不会触发任何提权操作。
    - 如无线调试开启，会先尝试 0073；失败后提示是否使用 Shizuku，选 **用 Shizuku**。
    - 之后自动定位所选管理器的 `ksud`（支持 SukiSU Nova 的随机文件名）、推送 fuxi payload 并执行提权。
 5. 提权成功后：
@@ -77,6 +103,7 @@ fuxi 8550 的提权链存在竞态；出现以下情况代表本轮失败，**�
 - **验证**：提取 `ksud` 并执行后，App 会等待并检查 `/proc/modules` 中的 `kernelsu`，只有 LKM 真正加载才报告完成。
 - **日志轮询**：提权进程在后台启动并重定向日志，App 每 2 秒轮询一次，避免等待被后台守护进程继承的 stdout 管道。
 - **精确内核检查**：只允许上表中的两个 fuxi 内核串。
+- **免责声明与确认**：首次启动显示完整高风险与责任限制声明；主界面常驻红色高风险提示；每次提权前再弹一次确认框，明确他人使用/转借导致变砖或数据全部丢失时，作者、维护者、贡献者及发布者不承担责任。
 - **明文单 dex**：相对上游 GhostRoot 移除了加密双 dex 壳，便于审计和自定义构建。
 
 ## 构建
@@ -94,7 +121,7 @@ fuxi 8550 的提权链存在竞态；出现以下情况代表本轮失败，**�
 pwsh ./build.ps1
 ```
 
-产出 `FuxiRoot-1.0.apk`。仓库包含开发签名密钥 `fuxiroot.keystore`（别名 `fuxiroot`，口令 `android`），用于复现相同的 APK 签名；这不是生产级密钥管理方式。
+产出 `FuxiRoot-1.1.apk`。仓库包含开发签名密钥 `fuxiroot.keystore`（别名 `fuxiroot`，口令 `android`），用于复现相同的 APK 签名；这不是生产级密钥管理方式。
 
 ## 项目结构
 
@@ -124,7 +151,18 @@ native/                        # 上游 0073 参考实现（C）
 - Root 成功会触发 OnyxZygisk 的框架软重启，App 可能来不及在界面上打印“完成”。请在系统恢复后打开 SukiSU Nova 确认 root。
 - LSPosed / OnyxZygisk 等模块**不属于本 App 的一部分**，由 SukiSU Nova / KernelSU 管理；若软重启后模块未激活，请在管理器中重启模块服务。
 - 本 App 只负责临时 root，不提供反作弊或应用列表隐藏；隐藏功能由 SukiSU 管理器提供。
+- 非 Xiaomi 13 / fuxi 或非 Android 16 / HyperOS 3 / 支持内核的设备会被硬拒绝提权；不要试图绕过检测。
 - 未解锁 BL，不写分区、不刷 boot；所有内容仅在内存/临时文件与用户数据目录中。
+
+## v1.1 变更
+
+- 首次启动免责声明加强：明确列出**变砖、无法开机、数据全部丢失**，以及**他人/第三方使用或转借时作者不承担责任**。
+- 主界面新增常驻高风险警告条。
+- 每次点击“一键获取 Root”前弹出高风险确认框；取消不执行提权。
+- 新增机型（fuxi / 2211133C）、Android 16（SDK 36）、HyperOS OS3、精确内核四项硬检测，并在 UI 与后台逻辑双重校验。
+- 已在 fuxi 上验证检测通过；在 K50（Android 14 / HyperOS 2）上验证不兼容并禁用按钮。
+
+免责声明页截图：[docs/screenshot-disclaimer.png](docs/screenshot-disclaimer.png)
 
 ## 致谢与来源
 

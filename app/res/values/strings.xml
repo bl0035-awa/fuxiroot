@@ -11,4 +11,10 @@
     <string name="log_title">运行日志</string>
     <string name="log_hint">（日志将显示在这里）</string>
     <string name="log_tip">提示：长按日志可复制。失败或卡死后请先重启手机，再重试。</string>
+    <string name="compat_checking">兼容性检测：检测中…</string>
+    <string name="compat_ok">兼容性检测：通过</string>
+    <string name="compat_fail_prefix">兼容性检测：不通过</string>
+    <string name="manager_missing">未检测到 SukiSU Nova / KernelSU 管理器，请先安装。</string>
+    <string name="risk_warning">高风险：可能导致手机变砖、无法开机或数据全部丢失。仅限本人拥有设备；请勿转借或替他人操作。由此产生的一切后果由实际使用者自行承担，作者、维护者、贡献者及发布者不承担任何责任。</string>
+    <string name="confirm_root_message">本工具通过内核漏洞获取临时 root，可能导致手机变砖、无法开机或数据全部丢失。\n\n仅限你本人拥有并可承担数据损失的设备使用；请勿转借或替他人操作。无论使用者是谁，全部风险与后果由实际使用者承担，作者、维护者、贡献者及发布者不承担任何责任。\n\n继续即表示你已阅读并同意免责声明中的全部内容。</string>
 </resources>

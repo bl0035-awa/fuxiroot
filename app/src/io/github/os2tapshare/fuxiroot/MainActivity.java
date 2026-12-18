@@ -111,10 +111,12 @@ public class MainActivity extends Activity {
         runBtn = (Button) findViewById(R.id.run);
         try { status = (TextView) findViewById(R.id.status); } catch (Throwable ignored) {}
         runBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { start(); }
+            @Override public void onClick(View v) { confirmRoot(); }
         });
         managerSpinner = (Spinner) findViewById(R.id.manager);
         setupManagerSpinner();
+        String hyper = readProp("ro.mi.os.version.incremental");
+        if (hyper.isEmpty()) hyper = readProp("ro.mi.os.version.name");
         try {
             TextView dev = (TextView) findViewById(R.id.deviceInfo);
             if (dev != null) {
@@ -123,15 +125,34 @@ public class MainActivity extends Activity {
                         : Build.MANUFACTURER + " " + Build.MODEL;
                 dev.setText(shown
                         + "\nAndroid " + Build.VERSION.RELEASE + " · " + Build.DEVICE
+                        + "\nHyperOS " + (hyper.isEmpty() ? "未知" : hyper)
                         + "\n内核 " + System.getProperty("os.version"));
             }
         } catch (Throwable ignored) {}
-        if (managerPkgs.isEmpty() || managerPkgs.get(0) == null) {
+        String compatProblem = compatibilityProblem();
+        try {
+            TextView compatView = (TextView) findViewById(R.id.compat);
+            if (compatView != null) {
+                if (compatProblem == null) {
+                    compatView.setText(R.string.compat_ok);
+                    compatView.setTextColor(C_OK);
+                } else {
+                    compatView.setText(getString(R.string.compat_fail_prefix) + " — " + compatProblem);
+                    compatView.setTextColor(C_FAIL);
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (compatProblem != null) {
             runBtn.setEnabled(false);
-            setStatus("未检测到 SukiSU Nova / KernelSU 管理器，请先安装。", C_FAIL);
+            setStatus("❌ 不兼容：" + compatProblem + "；已禁用提权。", C_FAIL);
+        } else if (managerPkgs.isEmpty() || managerPkgs.get(0) == null) {
+            runBtn.setEnabled(false);
+            setStatus(getString(R.string.manager_missing), C_FAIL);
         }
 
         log("FuxiRoot | " + Build.MODEL + " | " + System.getProperty("os.version"));
+        log("[*] 机型/系统版本检测: "
+                + (compatProblem == null ? "通过" : "不通过 — " + compatProblem));
         log("");
         log("使用步骤：");
         log("  1) 先启动 Shizuku（ADB 模式），并在 Shizuku 中允许 FuxiRoot；重装 App 后需重新授权；");
@@ -184,6 +205,61 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** 读取系统属性（失败时返回空串）。 */
+    private static String readProp(String key) {
+        java.io.BufferedReader br = null;
+        try {
+            Process p = new ProcessBuilder("/system/bin/getprop", key)
+                    .redirectErrorStream(true).start();
+            br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+            String line = br.readLine();
+            try { p.waitFor(); } catch (Throwable ignored) {}
+            return line == null ? "" : line.trim();
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            try { if (br != null) br.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * 硬性兼容性检测。返回 null 表示通过，否则返回给用户看的原因。
+     * 仅允许 Xiaomi 13 (fuxi / 2211133C) + Android 16 (SDK 36) +
+     * HyperOS OS3 + 已验证的 fuxi 内核。
+     */
+    private static String compatibilityProblem() {
+        if (!"fuxi".equalsIgnoreCase(Build.DEVICE)) return "设备不是 fuxi";
+        if (!"2211133C".equals(Build.MODEL)) return "型号不是 2211133C";
+        if (Build.VERSION.SDK_INT != 36) {
+            return "Android 版本不是 16（当前 SDK " + Build.VERSION.SDK_INT + "）";
+        }
+        String osName = readProp("ro.mi.os.version.name");
+        String osCode = readProp("ro.mi.os.version.code");
+        if (!osName.startsWith("OS3") || !"3".equals(osCode)) {
+            return "HyperOS 版本不是 OS3"
+                    + (osName.isEmpty() ? "" : "（当前 " + osName + "）");
+        }
+        String kernel = System.getProperty("os.version");
+        if (!KERNEL_178.equals(kernel) && !KERNEL_194.equals(kernel)) {
+            return "内核版本不在支持列表";
+        }
+        return null;
+    }
+
+    /** 每次提权前必须再次确认高风险与第三方使用免责。 */
+    private void confirmRoot() {
+        if (running) return;
+        new AlertDialog.Builder(this)
+                .setTitle("高风险操作 · 请确认")
+                .setMessage(getString(R.string.confirm_root_message))
+                .setPositiveButton("我已了解，继续", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { start(); }
+                })
+                .setNegativeButton("取消", null)
+                .setCancelable(true)
+                .show();
     }
 
     private void log(final String s) {
@@ -259,12 +335,15 @@ public class MainActivity extends Activity {
             log("[!] 内置二进制缺失，APK 打包异常");
             return false;
         }
-        if (!"fuxi".equalsIgnoreCase(Build.DEVICE)) {
-            log("[!] 不支持的设备: " + Build.MANUFACTURER + " " + Build.MODEL
-                    + " (" + Build.DEVICE + ")");
-            log("[!] FuxiRoot 仅支持 Xiaomi 13 / fuxi（2211133C）。");
+        String compat = compatibilityProblem();
+        if (compat != null) {
+            log("[!] 机型/版本检测未通过: " + compat);
+            log("[!] 支持范围: Xiaomi 13 / fuxi / 2211133C + Android 16 + HyperOS OS3 + 支持内核。");
             return false;
         }
+        log("[*] 机型/版本检测通过: " + Build.MANUFACTURER + " " + Build.MODEL
+                + " / Android " + Build.VERSION.RELEASE
+                + " / HyperOS " + readProp("ro.mi.os.version.incremental"));
 
         // ============ 阶段 A：获取 shell 域（主路 0073 → 兜底 Shizuku） ============
         Shell shell = null;

@@ -19,4 +19,4 @@ Thumbs.db
 
 # NOTE:
 #   app/lib/arm64-v8a/*.so are tracked on purpose (root payload + 0073 helper).
-#   FuxiRoot-1.0.apk and fuxiroot.keystore are tracked for reproducible releases.
+#   FuxiRoot-1.1.apk and fuxiroot.keystore are tracked for reproducible releases.

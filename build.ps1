@@ -11,7 +11,7 @@ $srcDir = Join-Path $app "src"
 $libDir = Join-Path $app "lib\arm64-v8a"
 $shizukuJars = Get-ChildItem -LiteralPath (Join-Path $app "libs") -Filter "*.jar" | ForEach-Object { $_.FullName }
 $build = Join-Path $kit "build"
-$outApk = Join-Path $kit "FuxiRoot-1.0.apk"
+$outApk = Join-Path $kit "FuxiRoot-1.1.apk"
 
 if (-not (Test-Path -LiteralPath $androidJar)) { throw "android.jar not found: $androidJar" }
 if (-not (Test-Path -LiteralPath (Join-Path $bt "aapt2.exe"))) { throw "aapt2 not found under $bt" }
