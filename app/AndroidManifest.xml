@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.os2tapshare.fuxiroot"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
+
+    <queries>
+        <package android:name="com.sukisu.nova" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.resukisu.resukisu" />
+        <package android:name="com.sukisu.ultra" />
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher"
+        android:extractNativeLibs="true"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+
+        <meta-data
+            android:name="moe.shizuku.client.V3_SUPPORT"
+            android:value="true" />
+
+        <activity
+            android:name=".DisclaimerActivity"
+            android:label="@string/app_name"
+            android:theme="@style/AppTheme"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:label="@string/app_name"
+            android:theme="@style/AppTheme"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
+            android:name=".ShellTerminalActivity"
+            android:theme="@style/AppTheme"
+            android:exported="false" />
+
+        <!-- Shizuku 服务端（ADB 模式）会反向调用本 provider 注入 binder。
+             authority 必须是 <包名>.shizuku。 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="io.github.os2tapshare.fuxiroot.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:enabled="true" />
+    </application>
+</manifest>

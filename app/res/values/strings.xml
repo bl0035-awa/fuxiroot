@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FuxiRoot</string>
+    <string name="btn_run">一键获取 Root</string>
+    <string name="btn_running">执行中…</string>
+    <string name="btn_terminal">独立 Shell 终端</string>
+    <string name="status_idle">就绪。请先启动 Shizuku 并授权 FuxiRoot。</string>
+    <string name="env_label">运行环境</string>
+    <string name="manager_label">Root 管理器</string>
+    <string name="manager_hint">优先使用 SukiSU Nova；未安装时回退官方 KernelSU。切换管理器需重启后重新提权。</string>
+    <string name="log_title">运行日志</string>
+    <string name="log_hint">（日志将显示在这里）</string>
+    <string name="log_tip">提示：长按日志可复制。失败或卡死后请先重启手机，再重试。</string>
+</resources>
