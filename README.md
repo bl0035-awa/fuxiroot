@@ -6,16 +6,22 @@ FuxiRoot 在手机本机通过 **Shizuku（ADB 模式）** 获取 `shell` 域，
 
 > 仅用于你本人拥有设备的安全研究与学习。请勿用于未经授权的设备。
 
+**项目主页：** [bl0035-awa.github.io/fuxiroot](https://bl0035-awa.github.io/fuxiroot/) · **参与贡献：** [CONTRIBUTING.md](CONTRIBUTING.md)
+
 > **高风险警告（必看）**
 > 使用或允许他人使用本工具可能导致手机**变砖、无法开机或数据全部丢失**。仅限本人拥有并可承担数据损失的设备使用；请勿转借或替他人操作。无论实际使用者是谁，因使用、误用、转借、代操作或他人使用本工具造成的全部风险与后果均由实际使用者自行承担；在适用法律允许的最大范围内，作者、维护者、贡献者及发布者不承担任何责任，也不提供数据恢复、维修或赔偿。详见 [DISCLAIMER.md](DISCLAIMER.md)。
 
 [![FuxiRoot 主界面](docs/screenshot-main.png)](docs/screenshot-main.png)
 
-**下载：** [GitHub Releases · FuxiRoot v1.1](https://github.com/bl0035-awa/fuxiroot/releases/latest)
+[![FuxiRoot 关于页](docs/screenshot-about.png)](docs/screenshot-about.png)
 
-APK：`FuxiRoot-1.1.apk`（SHA-256：`1F08FF6F09EC2A5F0C163FF4D6F39381B6444382AC72DDDA01CD60AB2640F8FC`）
+**下载：** [GitHub Releases · FuxiRoot v1.2](https://github.com/bl0035-awa/fuxiroot/releases/latest)
 
-**v1.1 更新：** 强化高风险/第三方使用免责声明（首次启动免责声明、常驻警告条、每次提权前二次确认）；增加机型、Android、HyperOS 与本机内核的硬性检测，不兼容直接禁用提权。K50（Android 14 / HyperOS 2）已验证会被拦截。
+APK：`FuxiRoot-1.2.apk`（SHA-256：`962A3169CFBB3E1A1B76D4B9568DF63A73E54653E38DA6DBB5ED3B46A8C6A691`）
+
+> **v1.2 签名密钥已更换。** v1.0/v1.1 的签名密钥曾随源码公开，已退役；v1.2 使用新的私有发布密钥（不进入仓库，签名证书 SHA-256：`2E:76:6B:C1:DB:9F:DC:1B:E5:8E:09:D1:01:A9:C8:72:9F:26:04:37:49:F3:31:64:0A:53:36:07:F4:D8:A4:43`）。因为签名不同，安装 v1.2 前需要先卸载 v1.0/v1.1；卸载会清除应用数据与 Shizuku 授权。旧密钥无法升级 v1.2。
+
+**v1.2 更新：** 主界面右上角新增设置图标，打开类似 InstallerX 风格的“关于”页：GitHub 源码、开放源代码许可、获取更新，以及运行日志导出。日志现在边运行边落盘，即使 OnyxZygisk 触发软重启导致 App 被杀死，也能导出最近日志。
 
 ## 当前验证环境
 
@@ -55,6 +61,17 @@ App 启动时、以及每次真正开始提权前都会重复检测以下四项�
 - 即使绕过 UI，后台提权逻辑也会再次调用同一检测并中止。
 
 已在 K50（rubens / Android 14 / HyperOS 2）上验证：界面显示“兼容性检测：不通过 — 设备不是 fuxi”，按钮 `enabled=false`。
+
+## 设置/关于页与日志导出
+
+主界面右上角的齿轮图标打开“关于”页：
+
+- **查看源代码**：打开本项目的 GitHub 仓库；
+- **开放源代码许可**：打开仓库中的第三方许可说明；
+- **获取更新**：打开 GitHub Releases；
+- **导出日志**：通过系统分享面板把最近日志导出/发送。
+
+运行日志从 v1.2 起在每条日志产生时立即追加到应用私有文件 `fuxiroot_runtime.log`，不再只依赖一次运行结束后的统一保存。因此软重启或进程被杀后，仍可在下次打开关于页时导出。
 
 ## 为什么需要 Shizuku？
 
@@ -118,21 +135,29 @@ fuxi 8550 的提权链存在竞态；出现以下情况代表本轮失败，**�
 默认使用 `%LOCALAPPDATA%\Android\Sdk`。如果 SDK 路径不同，修改 `build.ps1` 中的 `$sdk`。
 
 ```powershell
+# 本地开发构建：不设置环境变量时会自动生成 fuxiroot.keystore（被 .gitignore 忽略）
+pwsh ./build.ps1
+
+# 发布构建：使用与仓库分离的私有密钥
+$env:FUXIROOT_KEYSTORE = 'D:\secure\fuxiroot-release.keystore'
+$env:FUXIROOT_KS_PASS  = '...'
+$env:FUXIROOT_KEY_ALIAS = 'fuxiroot'
 pwsh ./build.ps1
 ```
 
-产出 `FuxiRoot-1.1.apk`。仓库包含开发签名密钥 `fuxiroot.keystore`（别名 `fuxiroot`，口令 `android`），用于复现相同的 APK 签名；这不是生产级密钥管理方式。
+产出 `FuxiRoot-1.2.apk`。**官方发布签名密钥不在仓库中**；没有设置 `FUXIROOT_KEYSTORE` 时生成的本地密钥只能用于自测，无法作为官方 APK 的升级包。旧 v1.0/v1.1 的公开 keystore 已从当前文件树移除并退役。
 
 ## 项目结构
 
 ```text
 app/
   AndroidManifest.xml
-  res/                         # 布局、字符串、主题、图标
+  res/                         # 布局（含关于页）、字符串、主题、图标
   libs/                        # Shizuku 13.1.5 客户端 API/AIDL/Provider jar
   lib/arm64-v8a/               # 随 App 打包的 libghostroot.so、libfuxi8550.so
   src/io/github/os2tapshare/fuxiroot/
     MainActivity.java          # UI、通道选择、root 流程、管理器检测
+    AboutActivity.java         # 关于页、日志导出
     ShizukuAdapter.java        # 通过 Shizuku 执行 shell；随机名 ksud 支持入口在 MainActivity
     ShizukuBridge.java
     Adb0073*.java              # 0073 通道（可能被新补丁修复）
@@ -141,6 +166,8 @@ app/
 build.ps1                      # Windows 构建脚本
 tools/add_apk_entries.py       # 把 classes.dex 与 native 库加入 aapt2 产物
 native/                        # 上游 0073 参考实现（C）
+docs/                          # GitHub Pages 站点（index.html/style.css）与截图
+CONTRIBUTING.md                # 贡献指南
 ```
 
 ## 已知限制
@@ -151,8 +178,12 @@ native/                        # 上游 0073 参考实现（C）
 - Root 成功会触发 OnyxZygisk 的框架软重启，App 可能来不及在界面上打印“完成”。请在系统恢复后打开 SukiSU Nova 确认 root。
 - LSPosed / OnyxZygisk 等模块**不属于本 App 的一部分**，由 SukiSU Nova / KernelSU 管理；若软重启后模块未激活，请在管理器中重启模块服务。
 - 本 App 只负责临时 root，不提供反作弊或应用列表隐藏；隐藏功能由 SukiSU 管理器提供。
-- 非 Xiaomi 13 / fuxi 或非 Android 16 / HyperOS 3 / 支持内核的设备会被硬拒绝提权；不要试图绕过检测。
 - 未解锁 BL，不写分区、不刷 boot；所有内容仅在内存/临时文件与用户数据目录中。
+
+## v1.2 变更
+
+- 主界面右上角新增设置图标；新增“关于”页（GitHub 源码/许可/更新、日志导出）。
+- 日志实时落盘，软重启/进程被杀后可导出。
 
 ## v1.1 变更
 
@@ -164,6 +195,10 @@ native/                        # 上游 0073 参考实现（C）
 
 免责声明页截图：[docs/screenshot-disclaimer.png](docs/screenshot-disclaimer.png)
 
+## 参与贡献
+
+欢迎提交问题、修复与文档改进。开始前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。项目主页是 [bl0035-awa.github.io/fuxiroot](https://bl0035-awa.github.io/fuxiroot/)；站点源文件在 `docs/`。
+
 ## 致谢与来源
 
 - [FUVL2021/GhostRoot](https://github.com/FUVL2021/ghostroot)（MIT）：本 App 的界面、0073/Shizuku 双通道和 root 流程基础；
@@ -174,4 +209,4 @@ native/                        # 上游 0073 参考实现（C）
 
 ## 许可
 
-本项目代码以 MIT 许可发布，详见 [LICENSE](LICENSE)；第三方组件与 payload 归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。使用前请阅读 [DISCLAIMER.md](DISCLAIMER.md)。
+本项目源码以 MIT 许可发布，详见 [LICENSE](LICENSE)；第三方组件与 payload 归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。使用前请阅读 [DISCLAIMER.md](DISCLAIMER.md)。

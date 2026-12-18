@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.os2tapshare.fuxiroot"
-    android:versionCode="2"
-    android:versionName="1.1">
+    android:versionCode="3"
+    android:versionName="1.2">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
 
@@ -53,6 +53,13 @@
             android:name=".ShellTerminalActivity"
             android:theme="@style/AppTheme"
             android:exported="false" />
+
+        <activity
+            android:name=".AboutActivity"
+            android:label="@string/about_title"
+            android:theme="@style/AboutTheme"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <!-- Shizuku 服务端（ADB 模式）会反向调用本 provider 注入 binder。
              authority 必须是 <包名>.shizuku。 -->

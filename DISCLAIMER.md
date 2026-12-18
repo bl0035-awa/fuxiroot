@@ -53,3 +53,5 @@ The Software is intended solely for security research and education on devices y
 ### 4. Third-party components
 
 Third-party root managers, Zygisk modules, LSPosed modules, Shizuku, and related binaries are not controlled by this application. Their copyrights belong to their respective authors; see `THIRD_PARTY_NOTICES.md` for licenses and attribution. Review and comply with their terms before use.
+
+

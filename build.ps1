@@ -11,7 +11,7 @@ $srcDir = Join-Path $app "src"
 $libDir = Join-Path $app "lib\arm64-v8a"
 $shizukuJars = Get-ChildItem -LiteralPath (Join-Path $app "libs") -Filter "*.jar" | ForEach-Object { $_.FullName }
 $build = Join-Path $kit "build"
-$outApk = Join-Path $kit "FuxiRoot-1.1.apk"
+$outApk = Join-Path $kit "FuxiRoot-1.2.apk"
 
 if (-not (Test-Path -LiteralPath $androidJar)) { throw "android.jar not found: $androidJar" }
 if (-not (Test-Path -LiteralPath (Join-Path $bt "aapt2.exe"))) { throw "aapt2 not found under $bt" }
@@ -70,12 +70,22 @@ $aligned = Join-Path $build "aligned.apk"
 & (Join-Path $bt "zipalign.exe") -f -p 4 $unsigned $aligned
 if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 
-$ks = Join-Path $kit "fuxiroot.keystore"
+# The official release signing key is NOT in this repository.
+# Set FUXIROOT_KEYSTORE / FUXIROOT_KS_PASS / FUXIROOT_KEY_ALIAS to sign with it.
+# Without them, a local development key is generated at fuxiroot.keystore
+# (ignored by git). A locally generated key cannot update the official app.
+$ks = if ([string]::IsNullOrWhiteSpace($env:FUXIROOT_KEYSTORE)) {
+    Join-Path $kit "fuxiroot.keystore"
+} else {
+    $env:FUXIROOT_KEYSTORE
+}
+$ksAlias = if ([string]::IsNullOrWhiteSpace($env:FUXIROOT_KEY_ALIAS)) { "fuxiroot" } else { $env:FUXIROOT_KEY_ALIAS }
+$ksPass = if ([string]::IsNullOrWhiteSpace($env:FUXIROOT_KS_PASS)) { "android" } else { $env:FUXIROOT_KS_PASS }
 if (-not (Test-Path -LiteralPath $ks)) {
-    & keytool -genkeypair -keystore $ks -storepass android -alias fuxiroot -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FuxiRoot,O=Local,C=CN"
+    & keytool -genkeypair -keystore $ks -storepass $ksPass -alias $ksAlias -keypass $ksPass -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FuxiRoot,O=Local,C=CN"
     if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
 }
-& (Join-Path $bt "apksigner.bat") sign --ks $ks --ks-key-alias fuxiroot --ks-pass pass:android --key-pass pass:android --out $outApk $aligned
+& (Join-Path $bt "apksigner.bat") sign --ks $ks --ks-key-alias $ksAlias --ks-pass "pass:$ksPass" --key-pass "pass:$ksPass" --out $outApk $aligned
 if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
 & (Join-Path $bt "apksigner.bat") verify --print-certs $outApk
 if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed" }

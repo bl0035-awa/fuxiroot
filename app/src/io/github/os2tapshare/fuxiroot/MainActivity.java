@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private volatile boolean running = false;
+    private static final Object RUNTIME_LOG_LOCK = new Object();
 
     @Override
     protected void onCreate(Bundle b) {
@@ -113,6 +114,20 @@ public class MainActivity extends Activity {
         runBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { confirmRoot(); }
         });
+        View settingsBtn = findViewById(R.id.settings);
+        if (settingsBtn != null) {
+            settingsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        startActivity(new android.content.Intent(
+                                MainActivity.this, AboutActivity.class));
+                    } catch (Throwable t) {
+                        Toast.makeText(MainActivity.this,
+                                "打开设置失败: " + t, Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
         managerSpinner = (Spinner) findViewById(R.id.manager);
         setupManagerSpinner();
         String hyper = readProp("ro.mi.os.version.incremental");
@@ -129,30 +144,15 @@ public class MainActivity extends Activity {
                         + "\n内核 " + System.getProperty("os.version"));
             }
         } catch (Throwable ignored) {}
-        String compatProblem = compatibilityProblem();
-        try {
-            TextView compatView = (TextView) findViewById(R.id.compat);
-            if (compatView != null) {
-                if (compatProblem == null) {
-                    compatView.setText(R.string.compat_ok);
-                    compatView.setTextColor(C_OK);
-                } else {
-                    compatView.setText(getString(R.string.compat_fail_prefix) + " — " + compatProblem);
-                    compatView.setTextColor(C_FAIL);
-                }
-            }
-        } catch (Throwable ignored) {}
-        if (compatProblem != null) {
-            runBtn.setEnabled(false);
-            setStatus("❌ 不兼容：" + compatProblem + "；已禁用提权。", C_FAIL);
-        } else if (managerPkgs.isEmpty() || managerPkgs.get(0) == null) {
-            runBtn.setEnabled(false);
-            setStatus(getString(R.string.manager_missing), C_FAIL);
-        }
+        refreshCompatibilityUi();
 
+        prepareRuntimeLog();
         log("FuxiRoot | " + Build.MODEL + " | " + System.getProperty("os.version"));
+        String compatNow = compatibilityProblem();
+        boolean devNow = DevGate.isUnlocked();
         log("[*] 机型/系统版本检测: "
-                + (compatProblem == null ? "通过" : "不通过 — " + compatProblem));
+                + (compatNow == null ? "通过" : "不通过 — " + compatNow)
+                + (devNow ? "（开发者设置已解锁，已忽略）" : ""));
         log("");
         log("使用步骤：");
         log("  1) 先启动 Shizuku（ADB 模式），并在 Shizuku 中允许 FuxiRoot；重装 App 后需重新授权；");
@@ -162,6 +162,12 @@ public class MainActivity extends Activity {
         log("");
         log("默认使用 SukiSU Nova；可在上方切换到官方 KernelSU。");
         log("");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshCompatibilityUi();
     }
 
     @Override
@@ -262,7 +268,78 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private void refreshCompatibilityUi() {
+        String compatProblem = compatibilityProblem();
+        boolean dev = DevGate.isUnlocked();
+        try {
+            TextView compatView = (TextView) findViewById(R.id.compat);
+            if (compatView != null) {
+                if (compatProblem == null) {
+                    compatView.setText(R.string.compat_ok);
+                    compatView.setTextColor(C_OK);
+                } else if (dev) {
+                    compatView.setText(getString(R.string.compat_fail_prefix)
+                            + " — 已由开发者设置忽略（" + compatProblem + "）");
+                    compatView.setTextColor(C_RUNNING);
+                } else {
+                    compatView.setText(getString(R.string.compat_fail_prefix)
+                            + " — " + compatProblem);
+                    compatView.setTextColor(C_FAIL);
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (running || runBtn == null) return;
+        boolean managerOk = !(managerPkgs.isEmpty() || managerPkgs.get(0) == null);
+        if (!managerOk) {
+            runBtn.setEnabled(false);
+            setStatus(getString(R.string.manager_missing), C_FAIL);
+        } else if (compatProblem != null && !dev) {
+            runBtn.setEnabled(false);
+            setStatus("❌ 不兼容：" + compatProblem + "；已禁用提权。", C_FAIL);
+        } else {
+            runBtn.setEnabled(true);
+            if (dev) {
+                setStatus(compatProblem != null
+                        ? "⚠️ 开发者设置已解锁：已忽略硬检测；本次进程内有效。"
+                        : "⚠️ 开发者设置已解锁；本次进程内有效。", C_RUNNING);
+            } else {
+                setStatus(getString(R.string.status_idle), C_IDLE);
+            }
+        }
+    }
+
+    /** 启动时准备本次会话的持久日志（供 About 页导出）。 */
+    private void prepareRuntimeLog() {
+        synchronized (RUNTIME_LOG_LOCK) {
+            try {
+                File f = new File(getFilesDir(), "fuxiroot_runtime.log");
+                if (f.length() > 512 * 1024) {
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(f, false);
+                    fos.close();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        appendRuntimeLog("===== session " + new java.util.Date().toString() + " =====");
+    }
+
+    /** 每条日志即时追加到私有文件，避免软重启杀进程后丢失导出内容。 */
+    private void appendRuntimeLog(String s) {
+        synchronized (RUNTIME_LOG_LOCK) {
+            java.io.FileOutputStream fos = null;
+            try {
+                File f = new File(getFilesDir(), "fuxiroot_runtime.log");
+                fos = new java.io.FileOutputStream(f, true);
+                fos.write((s + "\n").getBytes("UTF-8"));
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (fos != null) fos.close(); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
     private void log(final String s) {
+        appendRuntimeLog(s);
         ui.post(new Runnable() {
             @Override public void run() {
                 fullLog.append(s).append("\n");
@@ -335,15 +412,23 @@ public class MainActivity extends Activity {
             log("[!] 内置二进制缺失，APK 打包异常");
             return false;
         }
+        boolean devUnlocked = DevGate.isUnlocked();
         String compat = compatibilityProblem();
-        if (compat != null) {
+        if (compat != null && !devUnlocked) {
             log("[!] 机型/版本检测未通过: " + compat);
             log("[!] 支持范围: Xiaomi 13 / fuxi / 2211133C + Android 16 + HyperOS OS3 + 支持内核。");
             return false;
         }
-        log("[*] 机型/版本检测通过: " + Build.MANUFACTURER + " " + Build.MODEL
-                + " / Android " + Build.VERSION.RELEASE
-                + " / HyperOS " + readProp("ro.mi.os.version.incremental"));
+        if (compat != null) {
+            log("[!] 开发者设置已解锁：忽略硬检测 — " + compat);
+        } else {
+            log("[*] 机型/版本检测通过: " + Build.MANUFACTURER + " " + Build.MODEL
+                    + " / Android " + Build.VERSION.RELEASE
+                    + " / HyperOS " + readProp("ro.mi.os.version.incremental"));
+        }
+        if (devUnlocked) {
+            log("[!] 开发者模式：本次进程内有效；无匹配内核时将回退 194 profile。");
+        }
 
         // ============ 阶段 A：获取 shell 域（主路 0073 → 兜底 Shizuku） ============
         Shell shell = null;
@@ -392,10 +477,16 @@ public class MainActivity extends Activity {
         log("[*] 内核: " + (kver.isEmpty() ? "(读取失败)" : kver));
         String target = kernelTarget(kver);
         if (target == null) {
-            log("[!] 未识别的内核版本 [" + kver + "]。");
-            log("[!] 本工具仅支持 Xiaomi 13 / fuxi 的 5.15.178 或 5.15.194 已验证内核；");
-            log("[!] 已中止，避免 8550 回落到默认 profile 写坏内核");
-            return false;
+            if (devUnlocked) {
+                target = "194";
+                log("[!] 开发者设置已解锁：内核不在支持列表，强制使用 194 profile。");
+                log("[!] 可能写错内核地址并导致变砖/数据丢失；继续即按开发者风险确认。");
+            } else {
+                log("[!] 未识别的内核版本 [" + kver + "]。");
+                log("[!] 本工具仅支持 Xiaomi 13 / fuxi 的 5.15.178 或 5.15.194 已验证内核；");
+                log("[!] 已中止，避免 8550 回落到默认 profile 写坏内核");
+                return false;
+            }
         }
         log("[+] 检测到内核版本 " + kver + " → 使用 " + target + " profile");
 
